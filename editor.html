@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>
+    城市小吃摊 · 换城编辑器
+  </title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #faf4e9;
+      color: #432a22;
+      font: 15px/1.6 system-ui;
+    }
+    header {
+      background: #422a22;
+      color: #ffe8bb;
+      padding: 15px 3%;
+      font-size: 21px;
+      font-weight: bold;
+    }
+    main {
+      display: grid;
+      grid-template-columns: minmax(345px, 34%) 1fr;
+      gap: 22px;
+      padding: 2%;
+    }
+    aside,
+    section {
+      min-width: 0;
+    }
+    textarea,
+    button,
+    select,
+    input {
+      font: inherit;
+    }
+    button,
+    select {
+      cursor: pointer;
+      padding: 7px 12px;
+      border: 1px solid #ad855e;
+      border-radius: 8px;
+      background: #fff8e5;
+      color: #4b3327;
+      margin: 3px 0;
+    }
+    button:hover {
+      filter: brightness(0.95);
+    }
+    .go {
+      background: #196452;
+      color: white;
+      border-color: #196452;
+    }
+    textarea {
+      width: 100%;
+      height: 40vh;
+      padding: 12px;
+      border: 1px solid #b79273;
+      border-radius: 10px;
+      font: 14px/1.6 monospace;
+    }
+    iframe {
+      width: 100%;
+      height: min(50vw, 78vh);
+      border: 0;
+      border-radius: 10px;
+      background: #30201d;
+    }
+    label {
+      display: block;
+      margin: 6px 0;
+    }
+    input {
+      max-width: 100%;
+      font-size: 13px;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: bold;
+    }
+    details {
+      margin: 0.7em 0;
+    }
+    #msg {
+      color: #a0311b;
+      min-height: 28px;
+    }
+    p {
+      margin: 6px 0 12px;
+    }
+    h3 {
+      margin: 0;
+    }
+    small {
+      color: #795847;
+    }
+    @media (max-width: 850px) {
+      main {
+        display: block;
+      }
+      iframe {
+        height: 80vh;
+      }
+      textarea {
+        height: 30vh;
+      }
+    }
+  </style>
+  <header>城市小吃摊　·　换城编辑器</header>
+  <main>
+    <aside>
+      <h3>① 选底稿，交给豆包改</h3>
+      <select id="pack"></select>
+      <button id="copy">复制给豆包</button>
+      <p>在消息末尾加上想做的城市和小吃。把豆包返回的整段 JSON 粘贴到下面，替换原内容。</p>
+      <textarea id="config" spellcheck="false"></textarea>
+      <details>
+        <summary>② 换场景、菜品和人物（可选）</summary>
+        <small
+          >换城市或主食后自动停用原场景和食物图。没有图片时会用通用街景和文字餐盘。菜单改好后先点刷新预览，再选图片。</small
+        >
+        <div id="pictures"></div>
+      </details>
+      <button class="go" id="apply">刷新预览</button> <button id="save">保存配置</button>
+      <button id="project">保存工程</button> <button id="open">打开工程</button
+      ><input hidden type="file" accept=".json" id="file" />
+      <div role="status" id="msg"></div>
+    </aside>
+    <section>
+      <button class="go" id="export">③ 导出独立游戏 HTML</button>
+      <small>下载后双击即可玩。关闭前请先保存。</small>
+      <iframe title="游戏预览" sandbox="allow-scripts"></iframe>
+    </section>
+  </main>
+  <script>
+    /*DATA*/
+    const $ = (s) => document.querySelector(s),
+      input = $("#config"),
+      statusEl = $("#msg");
+    for (let [id, p] of Object.entries(packs))
+      $("#pack").add(new Option(p.theme.city + " · " + p.theme.food, id));
+    let chosen = {},
+      key = "",
+      pending = 0;
+    function current() {
+      let t = JSON.parse(
+        input.value
+          .trim()
+          .replace(/^\x60{3}(?:json)?/i, "")
+          .replace(/\x60{3}$/, ""),
+      );
+      validate(t);
+      return t;
+    }
+    function uploader(label, key) {
+      let l = document.createElement("label"),
+        f = document.createElement("input");
+      l.textContent = label + (chosen[key] ? "（已载入）" : "") + " ";
+      f.type = "file";
+      f.accept = "image/png,image/jpeg,image/webp";
+      let dest = chosen;
+      f.onchange = async () => {
+        let file = f.files[0];
+        if (!file) {
+          delete dest[key];
+          return;
+        }
+        pending++;
+        try {
+          let url = await new Promise((ok, no) => {
+            let r = new FileReader();
+            r.onload = () => ok(r.result);
+            r.onerror = no;
+            r.readAsDataURL(file);
+          });
+          let im = new Image();
+          im.src = url;
+          await im.decode();
+          dest[key] = url;
+          statusEl.textContent = "图片已载入，点刷新预览查看。";
+        } catch {
+          delete dest[key];
+          statusEl.textContent = "图片打不开，请重新选择。";
+        } finally {
+          pending--;
+        }
+      };
+      l.append(f);
+      $("#pictures").append(l);
+    }
+    function game(t) {
+      if (pending) throw Error("图片正在读取，请稍候");
+      let signature = JSON.stringify([t.city, t.food, t.menu, t.people]);
+      if (key !== signature) {
+        if (
+          key &&
+          Object.keys(chosen).length &&
+          JSON.parse(key).slice(0, 2).join() !== [t.city, t.food].join()
+        ) {
+          if (!confirm("切换主题将清空自选图片。继续吗？")) throw Error("已取消，可先恢复原配置并保存工程。");
+          chosen = {};
+        }
+        key = signature;
+        $("#pictures").replaceChildren();
+        uploader("摊位全景（约 3:1）", "stall");
+        let cats = Object.keys(t.menu);
+        for (let c of [cats[0], cats[4]])
+          for (let v of t.menu[c].slice(c === cats[4] ? 1 : 0))
+            uploader(c + " · " + v, JSON.stringify([c, v]));
+        t.people.forEach((n, i) => uploader(n + "（透明 2×2 表情图）", "p" + i));
+      }
+      let p = packs[$("#pack").value],
+        same = t.city === p.theme.city && t.food === p.theme.food;
+      let a = {
+        people: people.map((url, i) => chosen["p" + i] || url),
+        tiles: {},
+        stall: chosen.stall || (same ? p.assets.stall : null),
+      };
+      if (same && JSON.stringify(t.menu) === JSON.stringify(p.theme.menu)) {
+        a.foods = p.assets.foods;
+        Object.assign(a.tiles, p.assets.tiles);
+      }
+      for (let [k, v] of Object.entries(chosen)) if (k.startsWith("[")) a.tiles[k] = v;
+      return render(engine, t, a);
+    }
+    function download(file, text) {
+      let a = document.createElement("a");
+      a.download = file;
+      a.href = URL.createObjectURL(
+        new Blob([text], { type: file.endsWith(".html") ? "text/html;charset=utf-8" : "application/json" }),
+      );
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    }
+    function run(fn) {
+      try {
+        let t = current();
+        statusEl.textContent = "";
+        fn(t);
+      } catch (e) {
+        statusEl.textContent = e.message;
+      }
+    }
+    $("#apply").onclick = () =>
+      run((t) => {
+        $("iframe").srcdoc = game(t);
+        statusEl.textContent = t.city + " · " + t.orders.length + " 单检查通过";
+      });
+    $("#save").onclick = () => run((t) => download("theme.json", JSON.stringify(t, null, 2)));
+    $("#export").onclick = () => run((t) => download("我在" + t.city + "卖" + t.food + ".html", game(t)));
+    $("#copy").onclick = () =>
+      run((t) => {
+        let box = document.createElement("textarea");
+        box.value =
+          "按下面 JSON 的结构生成新城市的小吃游戏。只回合法 JSON。保留三位人物位置（婆婆、女孩、上班族），person 用 0 到 2。菜单固定五行，依次是主食、分量、两个自选维度和搭配，每行 2 到 5 个简短选项。后四行首项为默认值，搭配首项为不要。每单 recipe 包含所有五行，逐字匹配选项，台词没提到的选默认，价格正整数。用 {方言词} 标注可查词并在 words 解释，词语不要嵌套。生成五单由易到难，最后一单改口，按最终要求判定。\n" +
+          JSON.stringify(t) +
+          "\n我要做的城市和食物是 ";
+        document.body.append(box);
+        box.select();
+        if (document.execCommand("copy")) {
+          box.remove();
+          statusEl.textContent = "已复制，粘贴到豆包后补上城市和食物。";
+        } else {
+          statusEl.textContent = "请手动复制下方已选中的内容。";
+        }
+      });
+    $("#pack").onchange = () => {
+      chosen = {};
+      key = "";
+      input.value = JSON.stringify(packs[$("#pack").value].theme, null, 2);
+      $("#apply").click();
+    };
+    $("#project").onclick = () =>
+      run((t) => {
+        game(t);
+        download(
+          t.city + t.food + ".project.json",
+          JSON.stringify({ version: 1, pack: $("#pack").value, theme: t, images: chosen }),
+        );
+      });
+    $("#open").onclick = () => $("#file").click();
+    $("#file").onchange = async (e) => {
+      try {
+        const file = e.target.files[0];
+        if (!file) return;
+        const p = JSON.parse(await file.text());
+        const t = p.version === 1 ? p.theme : p;
+        validate(t);
+        const pics = p.version === 1 ? p.images : {};
+        for (const v of Object.values(pics))
+          if (typeof v !== "string" || !/^data:image\/(png|jpeg|webp);base64,/.test(v))
+            throw Error("不支持的工程图片格式");
+        chosen = pics;
+        key = "";
+        $("#pack").value = Object.hasOwn(packs, p.pack)
+          ? p.pack
+          : Object.keys(packs).find(
+              (k) => packs[k].theme.city === t.city && packs[k].theme.food === t.food,
+            ) || "wuhan";
+        input.value = JSON.stringify(t, null, 2);
+        $("#apply").click();
+      } catch (err) {
+        statusEl.textContent = err.message;
+      } finally {
+        e.target.value = "";
+      }
+    };
+    $("#pack").value = "wuhan";
+    $("#pack").onchange();
+  </script>
+</html>

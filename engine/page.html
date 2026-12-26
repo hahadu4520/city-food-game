@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>
+    城市小吃摊
+  </title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #2c201d;
+      color: #41231c;
+      font:
+        bold 16px "Microsoft Yahei",
+        sans-serif;
+      display: grid;
+      place-items: center;
+      min-height: 100dvh;
+    }
+    main {
+      width: min(100%, 1340px, 127vh);
+      background: #ffe8b9;
+      border: 4px solid #351e1b;
+      position: relative;
+      container-type: inline-size;
+    }
+    header,
+    footer,
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.7em;
+    }
+    header,
+    footer {
+      padding: 1.1cqw 2cqw;
+      background: #512b22;
+      color: #fff0c7;
+      font-size: 1.4cqw;
+    }
+    header strong {
+      color: #ffce63;
+      font-size: 1.9cqw;
+      letter-spacing: 0.09em;
+    }
+    button {
+      font: inherit;
+      cursor: pointer;
+      color: inherit;
+      border: 2px solid #4b281f;
+      background: #fff3ce;
+      box-shadow: 0 3px #77422a;
+      padding: 0.48em 0.8em;
+      border-radius: 6px;
+      touch-action: manipulation;
+    }
+    button:hover {
+      filter: brightness(1.07);
+      transform: translateY(-1px);
+    }
+    button:active {
+      transform: translateY(2px);
+      box-shadow: none;
+    }
+    button:disabled {
+      opacity: 0.6;
+      pointer-events: none;
+    }
+    .green,
+    .picked {
+      background: #17665a;
+      color: white;
+      box-shadow: 0 3px #12362d;
+    }
+    .red {
+      background: #ba3824;
+      color: #fff5d9;
+      box-shadow: 0 4px #67241c;
+      font-size: 1.9cqw;
+      letter-spacing: 0.12em;
+    }
+    .plain {
+      box-shadow: none;
+      background: #703c2d;
+      border-color: #976345;
+      padding: 0.3em 0.65em;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      image-rendering: pixelated;
+    }
+    #scene {
+      position: relative;
+      overflow: hidden;
+    }
+    #talk,
+    #cover,
+    #bill {
+      position: absolute;
+      background: #fff6d9;
+      border: 4px solid #48271e;
+      box-shadow: 5px 6px #52201970;
+      border-radius: 12px;
+      padding: 1.5cqw 2cqw;
+    }
+    #talk {
+      top: 7%;
+      right: 2%;
+      width: 45%;
+      font-size: 1.32cqw;
+    }
+    #talk:before {
+      content: "";
+      position: absolute;
+      left: -1.25cqw;
+      top: 45%;
+      width: 2cqw;
+      height: 2cqw;
+      border: solid #48271e;
+      border-width: 0 0 4px 4px;
+      transform: rotate(45deg);
+      background: #fff6d9;
+    }
+    #line {
+      font-size: 2cqw;
+      line-height: 1.65;
+      margin: 0.45em 0;
+      min-height: 6.7cqw;
+    }
+    .word {
+      display: inline;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: #b03822;
+      border-radius: 0;
+      box-shadow: none;
+      text-decoration: underline dotted;
+      text-underline-offset: 0.2em;
+    }
+    #hint {
+      color: #8c452d;
+      min-height: 1.6em;
+    }
+    #bar {
+      background: #ebcea1;
+      height: 0.65em;
+      border-radius: 1em;
+      overflow: hidden;
+      margin: 0.55em 0;
+    }
+    #bar i {
+      display: block;
+      background: #28836b;
+      height: 100%;
+    }
+    #board {
+      display: grid;
+      grid-template-columns: 64% 36%;
+      font-size: 1.45cqw;
+      background: repeating-linear-gradient(#e9a464 0 4cqw, #c98749 4cqw 4.2cqw);
+      padding: 1.2cqw;
+      gap: 0;
+    }
+    article {
+      margin: 0.4cqw;
+      padding: 1.1cqw 1.4cqw;
+      border: 3px solid #562d1d;
+      border-radius: 9px;
+      background: #ffe9ba;
+      box-shadow: 0 4px #834624;
+    }
+    #opts > div {
+      display: flex;
+      align-items: center;
+      gap: 0.7cqw;
+      margin: 0.8cqw 0;
+    }
+    #opts b {
+      width: 4.6cqw;
+      text-align: center;
+      color: #874327;
+    }
+    #opts button {
+      flex: 1;
+      padding: 0.58em 0;
+    }
+    #opts button.picked:before {
+      content: "✓ ";
+      color: #ffd675;
+    }
+    #opts button:not(.picked) {
+      background: #fff7dc;
+    }
+    small {
+      font-size: 0.83em;
+      color: #804736;
+    }
+    #plate {
+      width: 86%;
+      margin: auto;
+    }
+    #summary {
+      font-size: 1.25cqw;
+      text-align: center;
+      height: 2em;
+    }
+    #serve {
+      width: 100%;
+    }
+    footer {
+      font-size: 1.18cqw;
+    }
+    #cover,
+    #bill {
+      inset: 50% auto auto 50%;
+      transform: translate(-50%, -50%);
+      width: 53%;
+      text-align: center;
+      font-size: 1.5cqw;
+      padding: 2.5cqw;
+      background: #fff1c9;
+      outline: 2px solid #c18b4c;
+      outline-offset: -11px;
+    }
+    h1 {
+      font-size: 4.6cqw;
+      letter-spacing: 0.04em;
+      margin: 0.24em 0;
+      color: #a72f20;
+      text-shadow: 2px 3px #f3bc65;
+    }
+    h2 {
+      margin: 0.2em 0;
+      font-size: 3cqw;
+    }
+    p {
+      line-height: 1.65;
+      margin: 0.7em 0;
+    }
+    #cover button,
+    #bill button {
+      padding: 0.55em 2em;
+    }
+    #cover em,
+    #bill em {
+      font-style: normal;
+      letter-spacing: 0.18em;
+      color: #206657;
+    }
+    #stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.5em;
+      margin: 1em 0;
+    }
+    #stats div {
+      background: #f5d9a3;
+      padding: 0.6em;
+    }
+    #stats b {
+      display: block;
+      font-size: 1.5em;
+    }
+    #words {
+      max-height: 8em;
+      overflow: auto;
+      font-size: 0.9em;
+    }
+    #notice {
+      position: absolute;
+      bottom: 3%;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #39231df5;
+      color: #fff6cf;
+      padding: 0.7em 1.2em;
+      border-radius: 6px;
+      font-size: 1.6cqw;
+      white-space: nowrap;
+    }
+    #notice:empty,
+    [hidden] {
+      display: none !important;
+    }
+    .intro #board,
+    .intro #talk,
+    .intro footer,
+    .intro #notice {
+      display: none;
+    }
+    .intro #street {
+      width: 150%;
+      margin-left: -25%;
+    }
+    .intro #cover {
+      top: 53%;
+    }
+    .intro #scene {
+      height: 49cqw;
+    }
+    .intro header {
+      font-size: 1.5cqw;
+    }
+    @media (max-width: 720px) and (orientation: portrait) {
+      body {
+        align-items: start;
+      }
+      main {
+        border: 0;
+      }
+      header,
+      footer {
+        font-size: 3vw;
+        flex-wrap: wrap;
+        padding: 2vw;
+        gap: 1vw;
+      }
+      header strong {
+        font-size: 3.6vw;
+      }
+      #street {
+        width: 164%;
+        margin-left: -43%;
+      }
+      #talk {
+        font-size: 2.7vw;
+        width: 60%;
+        padding: 2vw;
+        top: 3%;
+        border-width: 2px;
+      }
+      #talk:before {
+        display: none;
+      }
+      #line {
+        font-size: 3.6vw;
+        min-height: 11vw;
+      }
+      #board {
+        display: block;
+        font-size: 3.5vw;
+      }
+      article {
+        padding: 2vw;
+        margin: 1.5vw 0;
+      }
+      #opts > div {
+        gap: 1vw;
+        margin: 2vw 0;
+      }
+      #opts b {
+        width: 9vw;
+      }
+      #opts button {
+        padding: 0.5em 0;
+      }
+      #plate {
+        width: 39%;
+        float: left;
+      }
+      #summary {
+        font-size: 3vw;
+        height: auto;
+        margin: 2vw 0;
+      }
+      #serve {
+        width: 60%;
+      }
+      .red {
+        font-size: 4vw;
+      }
+      article:last-child {
+        display: flow-root;
+      }
+      #cover,
+      #bill {
+        width: 94%;
+        font-size: 3.6vw;
+        padding: 6vw 3vw;
+      }
+      h1 {
+        font-size: 9vw;
+      }
+      h2 {
+        font-size: 6vw;
+      }
+      .intro #scene {
+        height: 130vw;
+      }
+      .intro #street {
+        height: 130vw;
+        width: auto;
+        margin-left: -112vw;
+      }
+      .intro header {
+        font-size: 3vw;
+      }
+      #notice {
+        font-size: 3vw;
+        max-width: 98%;
+        white-space: normal;
+        width: max-content;
+      }
+      footer span {
+        display: none;
+      }
+    }
+    @media (min-width: 721px), (orientation: landscape) {
+      .intro #street {
+        margin-left: 0;
+      }
+      .intro #cover,
+      .intro #bill {
+        left: 65%;
+        top: 54%;
+      }
+      .intro #scene {
+        height: 49cqw;
+      }
+    }
+    @media (max-width: 720px) and (orientation: portrait) {
+      .intro #street {
+        margin-left: -35vw;
+      }
+      #talk {
+        right: 1%;
+      }
+    }
+    canvas {
+      image-rendering: auto;
+    }
+    #opts canvas {
+      display: inline-block;
+      vertical-align: middle;
+      width: 2.85cqw;
+      margin: -0.7cqw 0.25cqw -0.58cqw -0.25cqw;
+    }
+    article {
+      background: linear-gradient(150deg, #fff5d8, #ffdf9e);
+      border-radius: 15px;
+      border-color: #784024;
+      box-shadow:
+        inset 0 0 0 3px #fff4cf,
+        0 4px #8d4628;
+    }
+    #talk {
+      background: #fff8e7f7;
+      border-radius: 22px;
+      border-color: #693825;
+    }
+    button {
+      border-radius: 11px;
+      border-color: #744022;
+    }
+    #cover,
+    #bill {
+      background: #fff3d9f7;
+      border-radius: 20px;
+    }
+    #board {
+      background: repeating-linear-gradient(2deg, #a9572e 0, #da8750 1%, #dd9155 10%, #ba6836 11%);
+    }
+    @media (max-width: 720px) and (orientation: portrait) {
+      #opts canvas {
+        width: 5.5vw;
+        margin: -1.3vw 0;
+      }
+      #opts > div:last-child button {
+        font-size: 3vw;
+        white-space: nowrap;
+      }
+      #talk {
+        border-radius: 12px;
+      }
+      .intro #street {
+        margin-left: -22vw;
+      }
+      #street {
+        margin-left: -40%;
+      }
+      #opts button.picked:has(canvas):before {
+        content: "";
+      }
+    }
+    #summary {
+      height: auto;
+      min-height: 2em;
+      overflow-wrap: anywhere;
+    }
+    #opts button {
+      overflow-wrap: anywhere;
+    }
+    #line {
+      min-height: 0;
+    }
+    #talk {
+      max-height: 90%;
+      overflow-y: auto;
+    }
+    #talk:before {
+      display: none;
+    }
+  </style>
+  <main class="intro">
+    <header>
+      <strong>城市小吃摊</strong><span id="day">准备开摊</span><span id="score"></span
+      ><button class="plain" id="music">♫ 音乐关</button>
+    </header>
+    <div id="scene">
+      <canvas id="street" width="1920" height="632"></canvas>
+      <div id="talk">
+        <div class="row"><b id="who"></b><span id="time"></span></div>
+        <div id="bar"><i></i></div>
+        <div id="line"></div>
+        <div id="hint"></div>
+      </div>
+      <div id="notice" role="status"></div>
+    </div>
+    <div id="board">
+      <article>
+        <div class="row"><strong>点单台</strong><small>没提到的选项，保持默认就好</small></div>
+        <div id="opts"></div>
+      </article>
+      <article>
+        <div class="row"><b>我的餐盘</b><button id="reset">重新配餐</button></div>
+        <canvas id="plate" width="672" height="288"></canvas>
+        <div id="summary"></div>
+        <button id="serve" class="red">出 餐</button>
+      </article>
+    </div>
+    <footer>
+      <span>街角小摊　·　连续做对，小费更多</span><button class="plain" id="voice">▶ 听点单</button
+      ><button class="plain" id="slow">▶ 慢点说</button><button class="plain" id="pause">Ⅱ 暂停</button>
+    </footer>
+    <section id="cover">
+      <em>街角小摊</em>
+      <h1>城市小吃摊</h1>
+      <p></p>
+      <p><small>点红色词语看解释，每单首次查词扣 4 点耐心</small></p>
+      <button class="red" id="go">开摊咯！</button>
+    </section>
+    <section hidden id="bill">
+      <em>街角小摊 · 今日账单</em>
+      <h2></h2>
+      <div id="stats"></div>
+      <p id="detail"></p>
+      <div id="words"></div>
+      <p><button class="red" id="again">再摆一天</button></p>
+    </section>
+  </main>
+  <script>
+    /*CODE*/
+  </script>
+</html>
